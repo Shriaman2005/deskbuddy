@@ -1,21 +1,32 @@
-# Chip (desk buddy) — brief for Codex
+# Chip (desk buddy) — guide for AI coding agents
 
-Retired Samsung M01 Core (Android Go, weak CPU) shows "Chip" in the kiFOSSk kiosk WebView; the laptop runs a
-bridge. README.md has the full feature list: read only the section you need.
-Cross-platform port, Stage 1 (Windows/macOS laptops over the same Termux + ssh design, no installers):
-`docs/port/PLAN.md` (Status = progress; read only Overview, Rules and your task's section); PROMPTS.md is for the
-user. Stage 2 (Android app + installers) waits in `docs/port/later/`: don't start it unless asked.
+Chip is a web app served by Termux on Android 7+. The laptop bridge connects to the phone over a Wi-Fi SSH
+reverse tunnel. Keep the retired Samsung M01 Core (Android Go, weak CPU) in mind when changing the phone UI.
+See the [README platform matrix](README.md#what-works-where) for Linux (GNOME), Windows 10/11, and experimental
+macOS 14+ support. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
+
+## Phone setup
+
+- After pairing, open `http://127.0.0.1:8080` in Chrome on the phone. Use the three-dot menu to install Chip as a web
+  app and launch it from the home screen. Depending on the Chrome version, the menu may say **Install app**,
+  **Install and create shortcut**, or **Add to Home screen**. See [Chrome's Android web app instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en-001).
+- On a phone you also use, turn on **Personal phone** under **Connections**. It disables Chip's brightness changes
+  and hides the app-launch buttons. Keep Termux running to serve the web app. Open Termux or use `chip-start` to
+  start Chip, `chip-stop` to stop it, and `chip-restart` to restart it.
+- kiFOSSk is optional for a dedicated desk phone. Termux:Boot can start Chip's server after a phone reboot.
+  See [phone setup](README.md#2-set-up-the-phone) for pairing and Android permissions.
 
 ## Layout
 - `phone/www/` — the face page (http://127.0.0.1:8080 on the phone)
-  - `buddy.js` (1300 lines: prefs, screens, timer/pomodoro, attention, dock; grep for the function you need,
-    don't read it whole), `buddy.css`, `config.js`
+  - `buddy.js` handles prefs, screens, timers, attention, and the dock. Search for the function you need.
+    `buddy.css` and `config.js` support the UI. `manifest.webmanifest`, `sw.js`, and `icons/` support the installed web app.
   - `pack.json` ("chip-pack/2", ~300 KB: never open it whole, use jq) holds all of Chip's art and motion, from the
     user's Codex Design (project 694b6073-5a87-491b-8bb4-c9897ff95882). `pack.js` derives the palette and bakes
     sprites, `player.js` draws the rig (stepped 12 fps), `chip.js` is the state machine fed by #app data-*/classes,
     #face m-* mood classes and chip:react / chip:notify events. Follow the pack; don't invent visuals.
 - `phone/*.py` — Termux side: server.py, alert.py (torch/sounds), dictation.py
-- `laptop/bridge.py` — systemd user service `deskbuddy-bridge`, 127.0.0.1:8765, ssh -R tunnel to the phone.
+- `laptop/bridge.py` — serves the dashboard and bridge API at `http://127.0.0.1:8765` and manages the phone link.
+  Linux runs it as the `deskbuddy-bridge` systemd user service.
 - `laptop/link.py` — PhoneLink (pinned key in ~/.config/deskbuddy/known_hosts under alias chip-phone, `/link` = its state
   with a `reason` and `files`: auto-deploy once when the tunnel comes up and the phone's .chip-hash differs) and Pairing.
   `laptop/sshlink.py` = the one set of pinned ssh options (tunnel, deploy, doctor; CONFIG_DIR/id_ed25519 if present).
@@ -30,16 +41,18 @@ user. Stage 2 (Android app + installers) waits in `docs/port/later/`: don't star
   Network: linux.py `ip`/nmcli; base.py psutil interface(); windows.py netsh / macos.py ipconfig for the Wi-Fi name
   (caps.wifiName false = hidden: "Only on home networks" greyed).
 - Windows: `laptop/install.py` (venv in DATA_DIR/venv, Chip key, HKCU Run "Chip" → pythonw supervise.py, `--ci`, `--uninstall`) and
-  `laptop/supervise.py` (restarts bridge.py within 5 s, log DATA_DIR/bridge.log, `--stop`). CI proves it on windows-latest:
-  `CHIP_EXPECT_CAPS=stats,idle,locked,typing` for selftest.py, `tests/test_typing_windows.py` (Notepad + Tk, exit 77 = no desktop).
+  `laptop/supervise.py` (restarts bridge.py within 5 s, log DATA_DIR/bridge.log, `--stop`). CI covers Windows x64
+  and ARM64. `selftest.py` checks `stats,idle,locked,typing`, and `tests/test_typing_windows.py` exercises Notepad
+  and Tk when an interactive desktop is available (exit 77 means it was skipped).
   `Install Chip.cmd` (repo root, CRLF via .gitattributes) = the double-click path: finds Python 3.12+ (skips WindowsApps/Store),
   else `winget install Python.Python.3.14 --scope user` (no UAC), then install.py (args pass through; CHIP_NO_PAUSE=1 for tests).
   `supervise.py --stop` stops Chip from any Chip folder (a newer ZIP replaces the old one).
 - macOS: the same install.py (Python 3.12+, certificates, venv, key, LaunchAgent org.deskbuddy.bridge via `launchctl bootstrap gui/<uid>`,
   log ~/Library/Logs/deskbuddy-bridge.log, prints which Python to allow in Accessibility). CI on macos-latest: selftest with the same
   CHIP_EXPECT_CAPS, `tests/test_macos.py` (key events read back, nothing posted), install --ci twice, --uninstall.
-- `laptop/hooks.py` — the dashboard's AI agents card (Codex, Gemini CLI settings.json hooks; opencode plugin): install/remove/test,
-  `.chip-bak` once, recognises any `…attention.py Codex|gemini` line; `/hooks*` dashboard-only; `tests/test_hooks.py` (temp HOME).
+- `laptop/updates.py` — dashboard **About & Updates** and ZIP update logic. Tests live in `laptop/tests/test_update_zip.py`.
+- `laptop/hooks.py` — the dashboard's AI agents card manages Codex, Claude Code, and Gemini CLI hooks and the opencode
+  plugin. Install, remove, and test via dashboard-only `/hooks*` routes. `laptop/tests/test_hooks.py` uses a temporary home.
 - Connections page in `laptop/dashboard.html` (Reconnect, Find phone, Add phone = pairing wizard, Forget, Doctor).
   README "Connections and reboots" describes it.
 - `laptop/doctor.py` — checks the laptop, the Wi-Fi link (incl. paused, home network, key mismatch from `/link` reason) and Termux.
@@ -67,8 +80,9 @@ user. Stage 2 (Android app + installers) waits in `docs/port/later/`: don't star
   a dashboard.html page.
 
 ## Commands
-- Deploy to phone: `./deploy.sh` (page reloads itself within a minute; to force it, close and reopen the
-  kiFOSSk app on the phone). After bridge.py edits: `systemctl --user restart deskbuddy-bridge`.
+- Deploy to phone: `./deploy.sh`. The phone page reloads itself within a minute. To reload sooner, refresh the
+  Chrome tab or reopen Chip from its home-screen icon or kiosk launcher. After bridge.py edits on Linux, run
+  `systemctl --user restart deskbuddy-bridge`.
   Links broken? `python3 -I laptop/doctor.py`.
 - Syntax check: `node laptop/check_pack.js`, `node laptop/check_budget.js` (peak moving/rotated layers, needs the bridge), `node -e 'new Function(require("fs").readFileSync("phone/www/player.js","utf8"))'`,
   `python3 -m py_compile laptop/bridge.py`, `python3 -I laptop/selftest.py`
