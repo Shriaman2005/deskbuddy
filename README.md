@@ -428,7 +428,7 @@ or the whole check with **Check for updates**).
 CI (`.github/workflows/ci.yml`) runs the checks on Linux, Windows and macOS on every push, including a fake phone
 for the tunnel and real typing into Notepad on Windows.
 
-Contributions and bug reports are welcome: please include the output of `doctor.py`.
+Bug reports, testing, documentation, skins, and code contributions are welcome. See the [contribution guide](CONTRIBUTING.md) to get started.
 
 ### Traffic counters
 
