@@ -430,23 +430,6 @@ for the tunnel and real typing into Notepad on Windows.
 
 Bug reports, testing, documentation, skins, and code contributions are welcome. See the [contribution guide](CONTRIBUTING.md) to get started.
 
-### Traffic counters
-
-The badges show cumulative repository views and full clones from the dates we’ve collected. The first run starts
-with the latest 14 days available from GitHub. After that, the workflow saves daily counts in `.github/traffic.json`
-and updates dates it has already seen. Days outside GitHub’s 14-day window can only be included if they were
-previously saved. [Traffic workflow](.github/workflows/traffic.yml)
-
-1. Create a fine-grained GitHub personal access token scoped to this repository with **Administration: Read-only**
-   permission for the [traffic API](https://docs.github.com/en/rest/metrics/traffic).
-2. In the repository, go to **Settings → Secrets and variables → Actions** and add the token as a repository secret
-   named `TRAFFIC_READ_TOKEN`.
-3. Once the workflow is on the default branch, open **Actions → Update README traffic counters → Run workflow**.
-   The badges show `pending` until the first successful refresh. The workflow needs permission to push its badge
-   updates to the default branch.
-
----
-
 ## Credits and license
 
 Chip's art and animation were designed in Claude Design. Pixel font: VT323. Weather and air quality:
