@@ -38,6 +38,7 @@
 </p>
 
 <p align="center"><b>Custom skins</b><br>Create a skin for any character. <a href="https://drive.google.com/drive/folders/1_VOiW8M_9Lz_kZR_Q8r-gX8wkcXqCck5?usp=sharing">Try out the skins</a>.</p>
+<p align="center">Made a skin or want to show Chip on your desk? Post your skin file or a setup photo in the <a href="https://github.com/Shriaman2005/deskbuddy/discussions/12">community skin gallery</a>.</p>
 
 <p align="center">
   <img src="docs/img/skin-codex.png" width="32%" alt="Codex skin">
@@ -412,6 +413,13 @@ or the whole check with **Check for updates**).
   kept (they live outside the Chip folder). Coming from 1.3.3 or older, or if the folder can't be written: press
   **Download**, unzip the new version over the old folder and run the installer again.
 
+## Contributing
+
+- **Request a feature.** Tell us what you’d like Chip to do and how you’d use it. Even a couple of sentences are enough. [Open an issue](https://github.com/Shriaman2005/deskbuddy/issues/new)
+- **Report a bug.** Share what happened, what you expected, and how to reproduce it. If it’s a connection problem, include the relevant output from **Connections → Doctor**. [Report a bug](https://github.com/Shriaman2005/deskbuddy/issues/new)
+- **Help with testing, documentation, or code.** Pick something you’d like to work on and see how to get started. [Contribution guide](CONTRIBUTING.md)
+- **Share a skin or your setup.** Post a skin you made or a photo of Chip on your desk. [Community skin gallery](https://github.com/Shriaman2005/deskbuddy/discussions/12)
+
 ## For developers
 
 ### How it fits together
@@ -427,8 +435,6 @@ or the whole check with **Check for updates**).
 
 CI (`.github/workflows/ci.yml`) runs the checks on Linux, Windows and macOS on every push, including a fake phone
 for the tunnel and real typing into Notepad on Windows.
-
-Bug reports, testing, documentation, skins, and code contributions are welcome. See the [contribution guide](CONTRIBUTING.md) to get started.
 
 ## Credits and license
 
