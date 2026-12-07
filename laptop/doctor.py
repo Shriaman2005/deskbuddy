@@ -11,7 +11,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I skips the script's folder
 import sshlink  # noqa: E402
 import platforms  # noqa: E402
-from platforms import proc  # noqa: E402
+from platforms import proc, x11  # noqa: E402
 
 BRIDGE = f"http://127.0.0.1:{os.environ.get('CHIP_PORT') or 8765}"
 failed = 0
@@ -60,6 +60,11 @@ def laptop_linux():
         check(True, "bridge starts at boot")
     check("Linger=yes" in run("loginctl", "show-user", os.environ.get("USER", "")), "runs before you log in (linger)",
           "bash ~/deskbuddy/laptop/install.sh")
+    if x11.active():  # XFCE and other X11 desktops: no GNOME extension, xdotool types (platforms/x11.py)
+        check(bool(proc.which("xdotool")), "xdotool found (types dictation)", "sudo apt install xdotool")
+        check(x11.locked() is not None, "screen lock readable (nothing is typed without it)",
+              "lock the screen with xfce4-screensaver (Chip can't tell other lockers apart, so it won't type)")
+        return
     gaze = run("gdbus", "call", "--session", "--dest", "org.deskbuddy.Gaze", "--object-path", "/org/deskbuddy/Gaze",
                "--method", "org.deskbuddy.Gaze.Monitors")
     info = run("gnome-extensions", "info", "chip-gaze@deskbuddy")
