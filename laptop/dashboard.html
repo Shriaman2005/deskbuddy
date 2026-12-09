@@ -854,7 +854,7 @@ ul.perms { margin: 0; padding-left: 20px; color: var(--soft); font-size: 13.5px;
       desc: "Hold Chip with two fingers and speak: your words are typed on the laptop, in any language. Enter is never pressed, and nothing is typed while the laptop is locked.", groups: [
       { rows: [big("dictation", "Hold with two fingers to dictate", "The mic is on only while you hold")] },
       { title: "Speech model", needs: "dictation", blocked: turnOn("dictation"), rows: [
-        choice("dictEngine", "Runs on", "No fallback: if the chosen engine fails, nothing is typed", [["phone", "Phone"], ["laptop", "Laptop"], ["cloud", "Cloud API"]]),
+        choice("dictEngine", "Runs on", "Laptop is the default and needs a local speech model. Chip uses only the selected engine.", [["laptop", "Laptop"], ["phone", "Phone"], ["cloud", "Cloud API"]]),
         raw(`<div class="blk">${STT_ENGINES}${STT_PHONE}</div>`),
         sw("fastDictation", "Fast mode", "A smaller model: phone about 3 s, laptop under 1 s, but weaker with Hinglish"),
       ] },

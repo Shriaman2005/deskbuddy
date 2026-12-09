@@ -260,8 +260,12 @@ Choose how you want to open Chip day to day:
 - Long-press anywhere with one finger to reach kiFOSSk's own settings ("Switch to different launcher" gives you the
   normal home screen back).
 
-**Optional: offline dictation on the phone.** In Termux run `bash ~/deskbuddy/stt-setup.sh`. It builds whisper.cpp
-on the phone (about 10 minutes) and downloads a small model. Without it, use the laptop or cloud engine.
+**Voice dictation runs offline on the laptop by default.** Follow the whisper.cpp setup for [Windows](#windows-1011),
+[Linux](#linux-gnome), or [macOS](#macos-experimental) above. With the laptop unlocked, focus a text field, hold
+Chip's face with two fingers, speak, and let go. The phone records the audio and the laptop turns it into text.
+
+To run transcription on the phone instead, run `bash ~/deskbuddy/stt-setup.sh` in Termux (about 10 minutes),
+then select **Phone** under **Dictation → Runs on** in the dashboard.
 
 From now on everything is automatic: when the laptop or phone restarts, the link comes back by itself within a minute,
 and when you update the Chip folder on the laptop, the phone gets the new files the next time it connects.

@@ -45,6 +45,7 @@ def start_pulseaudio():
 
 
 ENGINES = ("phone", "laptop", "cloud")
+DEFAULT_ENGINE = "laptop"
 LANG_RE = re.compile(r"auto|hinglish|[a-z]{2,3}")  # "auto", "hinglish" or a Whisper language code
 PROMPT = "Haan, main kal office aaunga. Meeting is at 5 PM, okay? Thik hai, send kar do."
 LAPTOP = "http://127.0.0.1:8765"  # the laptop bridge, through the ssh tunnel
@@ -125,7 +126,7 @@ class Dictation:
             self.state = "idle"
             return {"ok": True}
 
-    def stop(self, fast=False, engine="phone", lang="hinglish"):
+    def stop(self, fast=False, engine=DEFAULT_ENGINE, lang="hinglish"):
         with self.lock:
             if self.state != "listening":
                 return {"error": "not listening"}

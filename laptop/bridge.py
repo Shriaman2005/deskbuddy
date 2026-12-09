@@ -121,7 +121,7 @@ DEFAULTS = dict.fromkeys(TOGGLES, True) | {
     "locName": "", "locLat": 0.0, "locLon": 0.0,  # weather place picked on the dashboard; "" = the one in phone/www/config.js
     "apps": {},  # app name -> APP_RULES choice; apps not listed follow the switches above
     # dictation: engine, one language for all engines (stt.LANGS), cloud provider/model/URL, laptop whisper model
-    "dictEngine": "phone", "dictLang": "hinglish", "dictProvider": "groq", "dictCloudModel": "", "dictCloudUrl": "",
+    "dictEngine": "laptop", "dictLang": "hinglish", "dictProvider": "groq", "dictCloudModel": "", "dictCloudUrl": "",
     "dictAzureRegion": "", "dictModelLaptop": "auto",
     # the link to the phone (PhoneLink): paused, sweep the Wi-Fi for it, only on the networks listed ("wired" = a cable)
     "linkPaused": False, "linkAutoFind": True, "linkHomeOnly": False, "linkNetworks": [],

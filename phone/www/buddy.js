@@ -38,7 +38,7 @@
     clockNow: true, clockHours: true, clockAir: true, ringCpu: true, ringRam: true, ringGpu: true, ringBattery: true, mediaCard: true,
     sounds: C.sounds, talk: C.talk, idle: true, greetings: true, updateBubble: true, hourly: true, trackToasts: true, laptopAlerts: true, phoneAlerts: true,
     shake: true, stretch: true, stretchMin: C.stretchEveryMin, dictation: true, fastDictation: C.fastDictation ?? false,
-    dictEngine: "phone", dictLang: "hinglish", burnGuard: false, gazeFollow: false,
+    dictEngine: "laptop", dictLang: "hinglish", burnGuard: false, gazeFollow: false,
     torch: true, torchAsk: true, torchDone: true, torchApps: true, notifyAllApps: false, alertTorch: true, alertSound: true,
     torchAway: false, torchRepeat: true, torchNight: false, behaviourTorch: true, torchSeconds: 3, soundSeconds: 2,
     soundVolume: 80, soundStyle: "chime", remindEvery: 20, remindMinutes: 3,
@@ -500,7 +500,7 @@
       return bubbleNow("Cancelled", 1500);
     }
     dict.phase = "thinking"; sfx.heard(); refreshMood(); look(-0.6, -0.8);
-    const where = ENGINES.includes(prefs.dictEngine) ? prefs.dictEngine : "phone";
+    const where = ENGINES.includes(prefs.dictEngine) ? prefs.dictEngine : DEFAULT_PREFS.dictEngine;
     const think = setInterval(() => bubbleNow(`💭 ${".".repeat(1 + (dict.dots++ % 3))} ${where === "phone" ? "" : ENGINE_ICON[where]}`), 400);
     const r = await fetch(`/api/dictate/stop?on=${where}&lang=${encodeURIComponent(prefs.dictLang)}${prefs.fastDictation ? "&fast=1" : ""}`, { method: "POST" }).then((x) => x.json()).catch(() => null);
     clearInterval(think); dict.phase = "idle"; look(0, 0); refreshMood();
@@ -1246,7 +1246,8 @@
     set("sounds", prefs.sounds, prefs.sounds ? "🔊 Sounds on" : "🔈 Sounds off");
     set("talk", prefs.talk, prefs.talk ? "🗣️ Talking on" : "🤐 Talking off");
     set("fastDictation", prefs.fastDictation, prefs.fastDictation ? "⚡ Fast dictation" : "🎙 Best dictation");
-    set("dictEngine", prefs.dictEngine !== "phone", `${ENGINE_ICON[prefs.dictEngine] || "📱"} Dictation: ${ENGINE_NAME[prefs.dictEngine] || "Phone"}`);
+    const engine = ENGINES.includes(prefs.dictEngine) ? prefs.dictEngine : DEFAULT_PREFS.dictEngine;
+    set("dictEngine", engine !== DEFAULT_PREFS.dictEngine, `${ENGINE_ICON[engine]} Dictation: ${ENGINE_NAME[engine]}`);
     set("flashlight", !!state.flashlight, state.flashlight ? "🔦 Torch on" : "🔦 Torch off");
   }
   function openDrawer() { renderToggles(); $("#tiles").style.display = phone.canLaunch ? "" : "none"; $("#drawer").classList.add("open"); }

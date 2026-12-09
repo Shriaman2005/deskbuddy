@@ -70,7 +70,7 @@ echo "[setup]   Termux → Battery: Unrestricted                   so Android do
 echo "[setup]   Termux:API → Modify system settings              ONLY on a phone that is Chip's own screen, for brightness control"
 echo "[setup]   Termux:Boot and kiFOSSk are optional: only for an always-on phone (start at boot, kiosk). Otherwise open"
 echo "[setup]   Termux to start Chip (chip-start / chip-stop), and open http://127.0.0.1:8080 in Chrome."
-echo "[setup]   Offline dictation on the phone: bash ~/deskbuddy/stt-setup.sh (optional, builds whisper.cpp, ~10 minutes)"
+echo "[setup]   Dictation runs on the laptop by default. See Dashboard -> Dictation for laptop speech model setup."
 echo
 # the pairing code: type it into the laptop's dashboard (it pins only the key that matches; never type it anywhere else)
 FP=$(ssh-keygen -lf "$PREFIX/etc/ssh/ssh_host_ed25519_key.pub" | cut -d' ' -f2)
