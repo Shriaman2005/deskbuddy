@@ -147,8 +147,14 @@
   const NEEDS = { ringGpu: "gpu", mediaCard: "media", tabViz: "visualizer", typingScene: "typingRate", gazeFollow: "gaze" };
   const capOk = (k) => !NEEDS[k] || !state.laptop || !state.laptop.caps || state.laptop.caps[NEEDS[k]] !== false;
   const want = (k) => !!prefs[k] && capOk(k);
-  // You've been typing on the laptop for a while (bridge.py counts key presses, not which keys): Chip types along.
-  const typingNow = () => want("typingScene") && state.laptopOnline && !!state.laptop && state.laptop.typing_for >= prefs.typingAfter;
+  // Chip types along for two independent sources: your keyboard (bridge.py counts key presses, not which keys,
+  // gated by the typingScene switch) and Claude Code at work (state.laptop.agent, which the bridge sends only when
+  // the Type along with Claude Code switch is on). Either one on its own, both, or neither.
+  const typingNow = () => {
+    if (!state.laptopOnline || !state.laptop) return false;
+    if (state.laptop.agent) return true;  // Claude Code activity; shown even on a box with no keyboard to count
+    return want("typingScene") && state.laptop.typing_for >= prefs.typingAfter;  // your keyboard
+  };
   function baseMood() {
     if (dict.phase === "listening") return "listen";
     if (dict.phase === "thinking") return "think";
