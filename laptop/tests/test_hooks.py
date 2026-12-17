@@ -119,7 +119,40 @@ bak = open(hooks.target("claude-code") + ".chip-bak", encoding="utf-8").read()
 check("the backup is the original (made once)", old in bak)
 hooks.install("claude-code")
 check("install after remove adds both events", hooks.status("claude-code")["installed"])
+check("install adds the working hooks (Chip types along)", hooks.status("claude-code")["current"] and all(
+    len(hooks._chip_entries(load("claude-code")["hooks"].get(e), "claude-code")) == 1
+    for e in ("UserPromptSubmit", "PreToolUse", "PostToolUse")))
+data = load("claude-code")
+for e in ("UserPromptSubmit", "PreToolUse", "PostToolUse"):
+    data["hooks"][e] = [g for g in data["hooks"][e] if not hooks._chip_entries([g], "claude-code")] or None
+    if data["hooks"][e] is None:
+        del data["hooks"][e]
+put("claude-code", data)
+st = hooks.status("claude-code")
+check("an install without the working hooks is installed but not current", st["installed"] and not st["current"], st)
 hooks.remove("claude-code")
+
+
+def run_attention(agent, hook):
+    sent = []
+    with patch.object(attention, "post", lambda url, payload: sent.append((url.rsplit("/", 1)[1], payload))), \
+            patch.object(sys, "stdin", StringIO(json.dumps(hook))), patch.object(sys, "argv", ["attention.py", agent]), \
+            patch.object(sys, "stdout", StringIO()):
+        attention.main()
+    return sent
+
+
+for ev in ("UserPromptSubmit", "PreToolUse", "PostToolUse"):
+    sent = run_attention("claude-code", {"hook_event_name": ev, "cwd": "/w/proj", "prompt": "secret", "session_id": "s1"})
+    check(f"Claude Code {ev} only says it is working, for its session",
+          sent == [("agent", {"working": True, "session": "s1"})], sent)
+sent = run_attention("claude-code", {"hook_event_name": "Stop", "cwd": "/w/proj", "session_id": "s1"})
+check("Claude Code Stop ends working for its session, then alerts", [u for u, _ in sent] == ["agent", "attention"]
+      and sent[0][1] == {"working": False, "session": "s1"} and sent[1][1]["kind"] == "done", sent)
+sent = run_attention("claude-code", {"hook_event_name": "PreToolUse"})
+check("a hook without a session id still works (shared session)", sent == [("agent", {"working": True, "session": ""})], sent)
+sent = run_attention("codex", {"hook_event_name": "Stop"})
+check("Codex hooks never touch working", all(u != "agent" for u, _ in sent), sent)
 
 # a group shared with the user's own hook: only Chip's entry goes
 put("gemini", {"hooks": {"AfterAgent": [{"matcher": "*", "hooks": [
@@ -157,5 +190,29 @@ check("a foreign opencode file is never overwritten or removed",
 # command form
 cmd = hooks.command("gemini")
 check("command shape", cmd.endswith("attention.py gemini") or cmd.endswith('attention.py" gemini'), cmd)
+# the bridge's Typing tracker, on a fake clock: a long tool call keeps Chip typing, sessions are tracked apart
+import bridge  # noqa: E402
+
+clock = [1000.0]
+with patch.object(bridge.time, "time", lambda: clock[0]):
+    t = bridge.Typing.__new__(bridge.Typing)  # no key counter: only the agent half is under test
+    t.lock, t.since, t.last, t.recent = bridge.threading.Lock(), 0.0, 0.0, bridge.collections.deque()
+    t.agents, t.agent_since = {}, 0.0
+    t.agent(True, "build")
+    clock[0] += 120  # a two-minute build: no hooks while it runs
+    check("a two-minute tool call keeps Chip typing", t.snapshot().get("agent") is True, t.snapshot())
+    check("typing_for counts from the first hook", t.snapshot().get("typing_for") == 120, t.snapshot())
+    t.agent(True, "a"), t.agent(True, "b")
+    t.agent(False, "build"), t.agent(False, "a")
+    check("one of three sessions still working: still typing", t.snapshot().get("agent") is True, t.snapshot())
+    t.agent(False, "b")
+    check("the last session finishing ends it", not t.snapshot().get("agent"), t.snapshot())
+    t.agent(True, "crashed")
+    clock[0] += bridge.Typing.AGENT_STALE + 1
+    check("a session gone quiet past AGENT_STALE stops counting", not t.snapshot().get("agent"), t.snapshot())
+    t.agent(True, "x")
+    t.clear_agents()
+    check("switching type-along off ends it at once", not t.snapshot().get("agent"), t.snapshot())
+
 print("\nFAILED: " + ", ".join(fails) if fails else "\nall passed")
 sys.exit(1 if fails else 0)

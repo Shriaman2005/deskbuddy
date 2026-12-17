@@ -111,7 +111,7 @@ def skin_path(skin_id):
 
 
 DEFAULTS = dict.fromkeys(TOGGLES, True) | {
-    "fastDictation": False, "torchAway": False, "torchNight": False, "notifyAllApps": False, "pomoAutoFocus": False, "burnGuard": False, "gazeFollow": False,
+    "fastDictation": False, "torchAway": False, "torchNight": False, "notifyAllApps": False, "pomoAutoFocus": False, "burnGuard": False, "gazeFollow": False, "claudeTypeAlong": False,
     "stretchMin": 50, "brightnessDay": 90,
     "sleepAt": "23:00", "wakeAt": "06:30", "brightnessNight": 3, "drowsyMin": 45,
     "torchSeconds": 3, "soundSeconds": 2, "soundVolume": 80, "soundStyle": "chime", "remindEvery": 20, "remindMinutes": 3,
@@ -402,14 +402,52 @@ class Attention:
 class Typing:
     """Whether you're typing, for how long and roughly how fast, from the OS backend's key-press counter
     (platforms KeyCounter; on Linux USB keyboards' transfer counts and the built-in keyboard's interrupt).
-    Nothing about which keys. A pause longer than GAP seconds ends a stretch of typing."""
+    Nothing about which keys. A pause longer than GAP seconds ends a stretch of typing.
+
+    An AI agent at work counts as typing too (POST /agent from the agent's hooks, attention.py): Chip types along
+    while Claude Code runs tools, on a laptop with no keyboard to count (a headless box, a remote session) as well.
+    Each Claude Code session is tracked on its own: Chip types while at least one is working, however long a tool
+    call (a build, a test run) runs with no hooks, and stops when the last one finishes or asks for you. A session
+    that vanished without its Stop hook (killed, crashed) stops counting after AGENT_STALE seconds."""
     GAP = 3  # short, so Chip leaves its laptop right when you stop (a longer pause starts a new stretch)
+    AGENT_STALE = 30 * 60  # no hook from a session for this long: it is gone, not working
+    AGENT_WPM = 60  # how fast Chip types for an agent: there are no key presses to measure
 
     def __init__(self):
         self.lock = threading.Lock()
         self.since = self.last = 0.0
         self.recent = collections.deque()  # (time, key reports) over the last 10 s
         self.counter = platforms.KeyCounter()
+        self.agents = {}  # session id -> time of its last working hook ("" for hooks that send no session)
+        self.agent_since = 0.0
+
+    def agent(self, working, session=""):
+        """A session's hook: working (prompt sent, tool started or finished) or not (stopped, asking for you)."""
+        now = time.time()
+        with self.lock:
+            self.expire_agents(now)
+            if not working:
+                self.agents.pop(session, None)
+            else:
+                if not self.agents:
+                    self.agent_since = now
+                self.agents[session] = now
+            if not self.agents:
+                self.agent_since = 0.0
+
+    def clear_agents(self):
+        """Type-along switched off: no session counts any more."""
+        with self.lock:
+            self.agents.clear()
+            self.agent_since = 0.0
+
+    def expire_agents(self, now):
+        """Drop sessions gone quiet for AGENT_STALE (call with the lock held)."""
+        for s, t in list(self.agents.items()):
+            if now - t > self.AGENT_STALE:
+                del self.agents[s]
+        if not self.agents:
+            self.agent_since = 0.0
 
     def loop(self):
         prev = None
@@ -436,7 +474,11 @@ class Typing:
         with self.lock:
             while self.recent and now - self.recent[0][0] > 10:
                 self.recent.popleft()
+            self.expire_agents(now)
+            agent = bool(self.agents)
             if now - self.last > self.GAP:
+                if agent:
+                    return {"typing_for": round(now - self.agent_since), "wpm": self.AGENT_WPM, "idle": 0, "agent": True}
                 return {"typing_for": 0, "wpm": 0, "idle": 0}
             window = max(2.0, min(10.0, now - self.since))
             reports = sum(c for t, c in self.recent if now - t <= window)
@@ -1309,6 +1351,8 @@ class Handler(BaseHTTPRequestHandler):
                                      keep=() if self.headers.get("Origin") == DASHBOARD_ORIGIN else LINK_KEYS)
             if self.path.startswith("/settings/reset") or any(k.startswith("link") or k == "sshPort" for k in changes):
                 phone_link.wake.set()  # unpaused, new port, ...: act now, not after linkRetry
+            if not settings.get()["claudeTypeAlong"]:
+                typing.clear_agents()  # switched off mid-session: Chip stops now, not at the session's Stop
             return self.send_json(values)
         url = urlsplit(self.path)
         if url.path == "/attention":  # an AI agent needs you (attention.py, the opencode plugin, the dashboard's test)
@@ -1318,6 +1362,14 @@ class Handler(BaseHTTPRequestHandler):
             event = attention.add(a.get("source") or "An AI agent", a.get("kind"), a.get("text") or "needs you",
                                   a.get("project") or "")
             return self.send_json({"ok": True, "id": event, "alert": event is not None})
+        if url.path == "/agent":  # an AI agent is working, or stopped (attention.py from the agent's hooks)
+            a = self.read_json()
+            if a is None:
+                return self.send_json({"error": "expected a JSON object"}, 400)
+            session = a.get("session")
+            typing.agent(bool(a.get("working")) and settings.get()["claudeTypeAlong"],
+                         session[:64] if isinstance(session, str) else "")
+            return self.send_json({"ok": True})
         if url.path == "/gaze/phone":  # where the phone sits, set from the dashboard
             g = self.read_json()
             nums = [g.get(k) for k in ("x", "y")] if g is not None else []

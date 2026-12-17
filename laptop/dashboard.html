@@ -845,6 +845,9 @@ ul.perms { margin: 0; padding-left: 20px; color: var(--soft); font-size: 13.5px;
       { title: "Agents on this laptop", rows: [{ raw: `<div class="applist flush" id="agents"><div class="none">Loading…</div></div>` +
         `<div class="acts"><button class="chip" id="agents-rescan">Look again</button></div>` +
         `<p class="hint">Just installed an agent? Press <b>Look again</b>, then <b>Install</b>. Restart the agent to load its hooks. In Codex, review and trust both Chip hooks in <b>Settings → Hooks</b> or <code>/hooks</code> in the CLI.</p>` }] },
+      { title: "While they work", rows: [
+        sw("claudeTypeAlong", "Type along with Claude Code", "While Claude Code runs tools, Chip types too, so a laptop with no keyboard still shows work happening. Off keeps the keyboard-only count."),
+      ] },
     ] },
     { id: "apps", nav: "Alerts", title: "Apps",
       desc: "Pick how each app gets your attention. Default follows the Attention page; choosing torch or sound for an app turns it on even when “All other apps” is off.", groups: [
