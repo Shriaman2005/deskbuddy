@@ -168,6 +168,27 @@ def main():
                   not missing(link.get("laptop"), {"iface", "ip", "ssid", "security", "subnet"}))
         status, phone = get(port, "/phone")
         check("/phone is {} before the phone reports", status == 200 and phone == {}, phone)
+
+        # an AI agent at work counts as typing (POST /agent from attention.py); the agent stopping ends it at once
+        def agent(working):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.request("POST", "/agent", body=json.dumps({"working": working}).encode(),
+                             headers={"Host": f"127.0.0.1:{port}"})
+                r = conn.getresponse()
+                r.read()
+                return r.status
+            except OSError:
+                return 0
+            finally:
+                conn.close()
+        check("/agent answers 200", agent(True) == 200)
+        status, busy = get(port, "/stats")
+        check("an agent at work counts as typing", isinstance(busy, dict) and busy.get("agent") is True
+              and busy.get("wpm", 0) > 0, busy if not isinstance(busy, dict) else {k: busy.get(k) for k in ("agent", "wpm")})
+        agent(False)
+        status, idle = get(port, "/stats")
+        check("the agent stopping ends it", isinstance(idle, dict) and not idle.get("agent"))
         status, stt = get(port, "/stt/status")
         check("/stt/status has the documented keys", status == 200 and not missing(stt, STT_KEYS), missing(stt, STT_KEYS))
         if isinstance(stt, dict) and isinstance(stt.get("engines"), dict):

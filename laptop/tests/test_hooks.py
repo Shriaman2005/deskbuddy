@@ -119,7 +119,37 @@ bak = open(hooks.target("claude-code") + ".chip-bak", encoding="utf-8").read()
 check("the backup is the original (made once)", old in bak)
 hooks.install("claude-code")
 check("install after remove adds both events", hooks.status("claude-code")["installed"])
+check("install adds the working hooks (Chip types along)", hooks.status("claude-code")["current"] and all(
+    len(hooks._chip_entries(load("claude-code")["hooks"].get(e), "claude-code")) == 1
+    for e in ("UserPromptSubmit", "PreToolUse", "PostToolUse")))
+data = load("claude-code")
+for e in ("UserPromptSubmit", "PreToolUse", "PostToolUse"):
+    data["hooks"][e] = [g for g in data["hooks"][e] if not hooks._chip_entries([g], "claude-code")] or None
+    if data["hooks"][e] is None:
+        del data["hooks"][e]
+put("claude-code", data)
+st = hooks.status("claude-code")
+check("an install without the working hooks is installed but not current", st["installed"] and not st["current"], st)
 hooks.remove("claude-code")
+
+
+def run_attention(agent, hook):
+    sent = []
+    with patch.object(attention, "post", lambda url, payload: sent.append((url.rsplit("/", 1)[1], payload))), \
+            patch.object(sys, "stdin", StringIO(json.dumps(hook))), patch.object(sys, "argv", ["attention.py", agent]), \
+            patch.object(sys, "stdout", StringIO()):
+        attention.main()
+    return sent
+
+
+for ev in ("UserPromptSubmit", "PreToolUse", "PostToolUse"):
+    sent = run_attention("claude-code", {"hook_event_name": ev, "cwd": "/w/proj", "prompt": "secret"})
+    check(f"Claude Code {ev} only says it is working", sent == [("agent", {"working": True})], sent)
+sent = run_attention("claude-code", {"hook_event_name": "Stop", "cwd": "/w/proj"})
+check("Claude Code Stop ends working, then alerts", [u for u, _ in sent] == ["agent", "attention"]
+      and sent[0][1] == {"working": False} and sent[1][1]["kind"] == "done", sent)
+sent = run_attention("codex", {"hook_event_name": "Stop"})
+check("Codex hooks never touch working", all(u != "agent" for u, _ in sent), sent)
 
 # a group shared with the user's own hook: only Chip's entry goes
 put("gemini", {"hooks": {"AfterAgent": [{"matcher": "*", "hooks": [

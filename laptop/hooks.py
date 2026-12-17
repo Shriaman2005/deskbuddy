@@ -1,7 +1,8 @@
 """The dashboard's "AI agents" card installs and removes Chip's hooks.
 
 Codex: hooks.json under CODEX_HOME or ~/.codex (PermissionRequest, Stop).
-Claude Code: ~/.claude/settings.json (Notification, Stop).
+Claude Code: ~/.claude/settings.json (Notification, Stop; plus UserPromptSubmit, PreToolUse, PostToolUse so Chip
+types along while it works).
 Gemini CLI: ~/.gemini/settings.json (Notification, AfterAgent).
 opencode: ~/.config/opencode/plugin/deskbuddy-attention.js.
 
@@ -41,10 +42,17 @@ export const DeskbuddyAttention = async ({ directory }) => {
 # agent id -> label, file under HOME, hook events
 AGENTS = {
     "codex": {"label": "Codex", "file": (".codex", "hooks.json"), "events": ("PermissionRequest", "Stop"), "exe": "codex"},
-    "claude-code": {"label": "Claude Code", "file": (".claude", "settings.json"), "events": ("Notification", "Stop"), "exe": "claude"},
+    "claude-code": {"label": "Claude Code", "file": (".claude", "settings.json"), "events": ("Notification", "Stop"),
+                    "working": ("UserPromptSubmit", "PreToolUse", "PostToolUse"), "exe": "claude"},
     "gemini": {"label": "Gemini CLI", "file": (".gemini", "settings.json"), "events": ("Notification", "AfterAgent"), "exe": "gemini"},
     "opencode": {"label": "opencode", "file": (".config", "opencode", "plugin", PLUGIN_NAME), "events": (), "exe": "opencode"},
 }
+
+
+def all_events(spec):
+    """The alert events plus, for agents that have them, the "working" ones (Chip types along). An older install with
+    only the alert events still counts as installed; it just isn't current, so Install adds the rest."""
+    return tuple(spec["events"]) + tuple(spec.get("working", ()))
 
 
 class HookError(Exception):
@@ -195,7 +203,9 @@ def status(agent):
         hooks = _hooks(_read(path))
         found = [_chip_entries(hooks.get(ev), agent) for ev in spec["events"]]
         info["installed"] = all(found)
-        info["current"] = info["installed"] and all(h.get("command") == command(agent) for hs in found for h in hs)
+        working = [_chip_entries(hooks.get(ev), agent) for ev in spec.get("working", ())]
+        info["current"] = info["installed"] and all(working) and all(
+            h.get("command") == command(agent) for hs in found + working for h in hs)
         if agent == "codex" and info["current"]:
             info["current"] = all(h.get("async") is not True for h in _chip_entries(hooks.get("Stop"), agent))
         if any(found) and not info["installed"]:
@@ -224,7 +234,7 @@ def install(agent):
     data = _read(path)
     hooks = _hooks(data, create=True)
     cmd = command(agent)
-    for ev in spec["events"]:
+    for ev in all_events(spec):
         groups = hooks.get(ev)
         if groups is None:
             groups = hooks[ev] = []
@@ -256,7 +266,7 @@ def remove(agent):
     data = _read(path)
     hooks = _hooks(data)
     changed = False
-    for ev in spec["events"]:
+    for ev in all_events(spec):
         groups = hooks.get(ev)
         if not isinstance(groups, list):
             continue

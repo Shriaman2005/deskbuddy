@@ -402,14 +402,32 @@ class Attention:
 class Typing:
     """Whether you're typing, for how long and roughly how fast, from the OS backend's key-press counter
     (platforms KeyCounter; on Linux USB keyboards' transfer counts and the built-in keyboard's interrupt).
-    Nothing about which keys. A pause longer than GAP seconds ends a stretch of typing."""
+    Nothing about which keys. A pause longer than GAP seconds ends a stretch of typing.
+
+    An AI agent at work counts as typing too (POST /agent from the agent's hooks, attention.py): Chip types along
+    while Claude Code runs tools, on a laptop with no keyboard to count (a headless box, a remote session) as well.
+    Each hook keeps it going for AGENT_HOLD seconds; the agent stopping or asking for you ends it at once."""
     GAP = 3  # short, so Chip leaves its laptop right when you stop (a longer pause starts a new stretch)
+    AGENT_HOLD = 30  # a long tool call (a build, a test run) sends no hooks while it runs
+    AGENT_WPM = 60  # how fast Chip types for an agent: there are no key presses to measure
 
     def __init__(self):
         self.lock = threading.Lock()
         self.since = self.last = 0.0
         self.recent = collections.deque()  # (time, key reports) over the last 10 s
         self.counter = platforms.KeyCounter()
+        self.agent_since = self.agent_until = 0.0
+
+    def agent(self, working):
+        """An agent's hook: working (prompt sent, tool started or finished) or not (stopped, asking for you)."""
+        now = time.time()
+        with self.lock:
+            if not working:
+                self.agent_since = self.agent_until = 0.0
+                return
+            if now > self.agent_until:
+                self.agent_since = now
+            self.agent_until = now + self.AGENT_HOLD
 
     def loop(self):
         prev = None
@@ -436,7 +454,10 @@ class Typing:
         with self.lock:
             while self.recent and now - self.recent[0][0] > 10:
                 self.recent.popleft()
+            agent = now < self.agent_until
             if now - self.last > self.GAP:
+                if agent:
+                    return {"typing_for": round(now - self.agent_since), "wpm": self.AGENT_WPM, "idle": 0, "agent": True}
                 return {"typing_for": 0, "wpm": 0, "idle": 0}
             window = max(2.0, min(10.0, now - self.since))
             reports = sum(c for t, c in self.recent if now - t <= window)
@@ -1318,6 +1339,12 @@ class Handler(BaseHTTPRequestHandler):
             event = attention.add(a.get("source") or "An AI agent", a.get("kind"), a.get("text") or "needs you",
                                   a.get("project") or "")
             return self.send_json({"ok": True, "id": event, "alert": event is not None})
+        if url.path == "/agent":  # an AI agent is working, or stopped (attention.py from the agent's hooks)
+            a = self.read_json()
+            if a is None:
+                return self.send_json({"error": "expected a JSON object"}, 400)
+            typing.agent(bool(a.get("working")))
+            return self.send_json({"ok": True})
         if url.path == "/gaze/phone":  # where the phone sits, set from the dashboard
             g = self.read_json()
             nums = [g.get(k) for k in ("x", "y")] if g is not None else []
