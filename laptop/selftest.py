@@ -105,7 +105,7 @@ def main():
     os.makedirs(cfg)
     os.makedirs(data)
     with open(os.path.join(cfg, "settings.json"), "w") as f:
-        json.dump({"rev": 1, "values": {"linkPaused": True}}, f)  # never scan the Wi-Fi or open a tunnel from a test
+        json.dump({"rev": 1, "values": {"linkPaused": True, "claudeTypeAlong": True}}, f)  # never scan the Wi-Fi or open a tunnel from a test; Type-along on so an agent at work counts as typing
     fake = os.environ.get("CHIP_FAKE_CAPS") or "gpu=0"
     env = dict(os.environ, CHIP_UPDATE_URL="off", CHIP_PORT=str(port), CHIP_PAIR_PORT=str(pair_port), CHIP_CONFIG_DIR=cfg,
                CHIP_DATA_DIR=data, CHIP_FAKE_CAPS=fake)
@@ -189,6 +189,24 @@ def main():
         agent(False)
         status, idle = get(port, "/stats")
         check("the agent stopping ends it", isinstance(idle, dict) and not idle.get("agent"))
+        # the "Type along with Claude Code" toggle gates it: off, an agent at work is not typing
+        def set_type_along(on):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.request("POST", "/settings", body=json.dumps({"claudeTypeAlong": on}).encode(),
+                             headers={"Host": f"127.0.0.1:{port}"})
+                r = conn.getresponse()
+                r.read()
+                return r.status
+            finally:
+                conn.close()
+        set_type_along(False)
+        agent(True)
+        status, gated = get(port, "/stats")
+        check("Type-along off: an agent at work is not typing", isinstance(gated, dict) and not gated.get("agent"),
+              gated if not isinstance(gated, dict) else {k: gated.get(k) for k in ("agent", "wpm")})
+        agent(False)
+        set_type_along(True)
         status, stt = get(port, "/stt/status")
         check("/stt/status has the documented keys", status == 200 and not missing(stt, STT_KEYS), missing(stt, STT_KEYS))
         if isinstance(stt, dict) and isinstance(stt.get("engines"), dict):

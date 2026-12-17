@@ -111,7 +111,7 @@ def skin_path(skin_id):
 
 
 DEFAULTS = dict.fromkeys(TOGGLES, True) | {
-    "fastDictation": False, "torchAway": False, "torchNight": False, "notifyAllApps": False, "pomoAutoFocus": False, "burnGuard": False, "gazeFollow": False,
+    "fastDictation": False, "torchAway": False, "torchNight": False, "notifyAllApps": False, "pomoAutoFocus": False, "burnGuard": False, "gazeFollow": False, "claudeTypeAlong": False,
     "stretchMin": 50, "brightnessDay": 90,
     "sleepAt": "23:00", "wakeAt": "06:30", "brightnessNight": 3, "drowsyMin": 45,
     "torchSeconds": 3, "soundSeconds": 2, "soundVolume": 80, "soundStyle": "chime", "remindEvery": 20, "remindMinutes": 3,
@@ -1343,7 +1343,7 @@ class Handler(BaseHTTPRequestHandler):
             a = self.read_json()
             if a is None:
                 return self.send_json({"error": "expected a JSON object"}, 400)
-            typing.agent(bool(a.get("working")))
+            typing.agent(bool(a.get("working")) and settings.get()["claudeTypeAlong"])
             return self.send_json({"ok": True})
         if url.path == "/gaze/phone":  # where the phone sits, set from the dashboard
             g = self.read_json()
