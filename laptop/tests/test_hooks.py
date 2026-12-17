@@ -98,14 +98,14 @@ put("claude-code", {"theme": "dark", "hooks": {
     "Stop": [{"hooks": [{"type": "command", "command": old, "timeout": 5, "async": True}]}]}})
 st = hooks.status("claude-code")
 check("existing python3 -I lines count as installed", st["installed"], st)
-before = json.dumps(load("claude-code"), sort_keys=True)
+expected = load("claude-code")
+for event in ("Notification", "Stop"):
+    expected["hooks"][event][0]["hooks"][0]["command"] = hooks.command("claude-code")
 hooks.install("claude-code")
 after = load("claude-code")
-if hooks.command("claude-code") == old:
-    check("install on the user's lines changes nothing", json.dumps(after, sort_keys=True) == before)
-else:  # another python/folder: only the command is refreshed
-    check("install refreshes only the command", after["hooks"]["Stop"][0]["hooks"][0]["command"] == hooks.command("claude-code")
-          and after["hooks"]["Stop"][0]["hooks"][0]["timeout"] == 5 and after["theme"] == "dark")
+check("refresh preserves alert options, theme and the user's Bash hook",
+      after["theme"] == expected["theme"] and all(
+          after["hooks"][event][:len(groups)] == groups for event, groups in expected["hooks"].items()))
 check("a backup is made", os.path.exists(hooks.target("claude-code") + ".chip-bak"))
 hooks.install("claude-code")
 check("install is idempotent (one Chip entry per event)",
