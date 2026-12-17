@@ -6,7 +6,8 @@ Agent hooks run it with the hook's JSON on stdin:
     attention.py claude-code    (Claude Code: Notification and Stop hooks, ~/.claude/settings.json)
     attention.py gemini         (Gemini CLI: Notification and AfterAgent hooks, ~/.gemini/settings.json)
 Claude Code's UserPromptSubmit, PreToolUse and PostToolUse hooks only tell the bridge it is working (POST /agent),
-so Chip types along; Stop and Notification end that before they alert.
+so Chip types along; Stop and Notification end that before they alert. Each carries the session's id, so the bridge
+tracks sessions apart (one finishing doesn't stop Chip while another still works).
 Only the event type, the alert's short message and the project folder's name are passed on, never prompts
 or replies. It never fails or slows down the agent: errors are ignored and the bridge gets 2 s at most.
 """
@@ -58,7 +59,7 @@ def main():
         return
     name = hook.get("hook_event_name", "") if isinstance(hook, dict) else ""
     if name in WORKING.get(source, ()) or name in DONE.get(source, ()):
-        post(AGENT, {"working": name in WORKING[source]})
+        post(AGENT, {"working": name in WORKING[source], "session": str(hook.get("session_id") or "")[:64]})
     if not found:
         return
     name, kind, text = found

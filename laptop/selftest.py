@@ -170,10 +170,11 @@ def main():
         check("/phone is {} before the phone reports", status == 200 and phone == {}, phone)
 
         # an AI agent at work counts as typing (POST /agent from attention.py); the agent stopping ends it at once
-        def agent(working):
+        def agent(working, session=None):
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
             try:
-                conn.request("POST", "/agent", body=json.dumps({"working": working}).encode(),
+                body = {"working": working} if session is None else {"working": working, "session": session}
+                conn.request("POST", "/agent", body=json.dumps(body).encode(),
                              headers={"Host": f"127.0.0.1:{port}"})
                 r = conn.getresponse()
                 r.read()
@@ -189,6 +190,14 @@ def main():
         agent(False)
         status, idle = get(port, "/stats")
         check("the agent stopping ends it", isinstance(idle, dict) and not idle.get("agent"))
+        # sessions are tracked apart: Chip types until the last working one finishes or asks for you
+        agent(True, "a"), agent(True, "b"), agent(True, "c")
+        agent(False, "b"), agent(False, "c")
+        status, one = get(port, "/stats")
+        check("two of three sessions finished: still typing", isinstance(one, dict) and one.get("agent") is True, one)
+        agent(False, "a")
+        status, none_left = get(port, "/stats")
+        check("the last session finishing ends it", isinstance(none_left, dict) and not none_left.get("agent"), none_left)
         # the "Type along with Claude Code" toggle gates it: off, an agent at work is not typing
         def set_type_along(on):
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
