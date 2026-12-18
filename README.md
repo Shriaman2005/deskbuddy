@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Views%20tracked-1628-blue" alt="Cumulative repository views since tracking began"></a>
-  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Clones%20tracked-676-blue" alt="Cumulative repository clones since tracking began"></a>
+  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Views%20tracked-1815-blue" alt="Cumulative repository views since tracking began"></a>
+  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Clones%20tracked-772-blue" alt="Cumulative repository clones since tracking began"></a>
 </p>
 
 <p align="center">
