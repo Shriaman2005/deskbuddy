@@ -440,6 +440,10 @@ or the whole check with **Check for updates**).
 CI (`.github/workflows/ci.yml`) runs the checks on Linux, Windows and macOS on every push, including a fake phone
 for the tunnel and real typing into Notepad on Windows.
 
+## Support Chip
+
+Chip is free and open source. If you’ve enjoyed giving your old phone a second life, you can support my work on Chip through [GitHub Sponsors](https://github.com/sponsors/Shriaman2005). Sponsorships help me spend more time testing on different devices, fixing bugs, and building new features.
+
 ## Credits and license
 
 Chip's art and animation were designed in Claude Design. Pixel font: VT323. Weather and air quality:
