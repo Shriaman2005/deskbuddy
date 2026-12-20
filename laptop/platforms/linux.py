@@ -1,6 +1,8 @@
 """Linux backend (GNOME on Wayland): the code that was in bridge.py, moved here unchanged. Reads /proc and /sys,
 talks to GNOME, MPRIS and the chip-gaze extension over the session bus (gdbus, busctl), PipeWire for volume (wpctl)
-and audio (parec), NetworkManager for the Wi-Fi name, and types with typer.py (Mutter's remote-desktop API)."""
+and audio (parec), NetworkManager for the Wi-Fi name, and types with typer.py (Mutter's remote-desktop API).
+On other X11 desktops (XFCE, ...) the @x11_instead functions hand over to x11.py: idle, lock, typing, the pointer."""
+import functools
 import glob
 import ipaddress
 import json
@@ -10,17 +12,24 @@ import shutil
 import threading
 import time
 
-from . import base
+from . import base, x11
+from .base import TypingError  # noqa: F401  (platforms.TypingError; typer.py and x11.py raise it too)
 from .proc import DEVNULL, PIPE, popen, run
 
 NAME = "linux"
 
 try:  # typer.py needs PyGObject (python3-gi); without it (CI, a bare Python) typing is simply missing
     import typer
-    TypingError = typer.TypingError
 except (ImportError, ValueError):
     typer = None
-    TypingError = base.TypingError
+
+
+def x11_instead(x11_version):
+    """The GNOME function it decorates, or x11_version while an X11 desktop other than GNOME runs (checked on every
+    call: the bridge starts at boot, before anyone logs in)."""
+    def pick(gnome_version):
+        return functools.wraps(gnome_version)(lambda *args: (x11_version if x11.active() else gnome_version)(*args))
+    return pick
 
 
 def read(path):
@@ -55,6 +64,7 @@ def caps():
         "visualizer": bool(shutil.which("parec")),
         "typingRate": os.path.exists("/proc/interrupts"),
         "wifiName": bool(shutil.which("nmcli")),
+        **(x11.caps() if x11.active() else {}),
     }
 
 
@@ -196,16 +206,19 @@ def gdbus(dest, path, method, *args):
     return run("gdbus", "call", "--session", "--dest", dest, "--object-path", path, "--method", method, *args)
 
 
+@x11_instead(x11.idle_ms)
 def idle_ms():
     m = re.search(r"uint64 (\d+)", gdbus("org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core",
                                          "org.gnome.Mutter.IdleMonitor.GetIdletime"))
     return int(m.group(1)) if m else None
 
 
+@x11_instead(x11.locked)
 def locked():
     return gdbus("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver.GetActive") == "(true,)"
 
 
+@x11_instead(x11.type_text)
 def type_text(text):
     if typer is None:
         return base.type_text(text)
@@ -330,6 +343,7 @@ def audio_monitor(rate):
 GAZE_BUS = ("org.deskbuddy.Gaze", "/org/deskbuddy/Gaze", "org.deskbuddy.Gaze")
 
 
+@x11_instead(x11.gaze_call)
 def gaze_call(method):
     """The values the extension answers with, or None while it isn't loaded (it needs a new login after install)."""
     try:
@@ -338,6 +352,7 @@ def gaze_call(method):
         return None
 
 
+@x11_instead(x11.gaze_pointer)
 def gaze_pointer():
     data = gaze_call("Pointer")
     if isinstance(data, list) and len(data) == 2 and all(type(v) is int for v in data):
@@ -345,6 +360,7 @@ def gaze_pointer():
     return None
 
 
+@x11_instead(x11.gaze_monitors)
 def gaze_monitors():
     data = gaze_call("Monitors")
     try:
@@ -354,6 +370,7 @@ def gaze_monitors():
         return []
 
 
+@x11_instead(x11.GazeWatch)
 class GazeWatch:
     """The extension's Moved signals, read by a busctl monitor on its own thread."""
 
