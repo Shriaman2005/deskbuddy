@@ -12,7 +12,8 @@
   as chosen per app on the dashboard.
 - Streams a cava-style audio spectrum of what the laptop is playing at /viz (server-sent events).
 - Streams where Chip should look to follow the mouse pointer at /gaze (server-sent events). The pointer position
-  comes from the chip-gaze GNOME Shell extension (laptop/gnome-extension), which Wayland apps cannot do themselves.
+  comes from the chip-gaze GNOME Shell extension (laptop/gnome-extension), which Wayland apps cannot do themselves, or on
+  macOS from CoreGraphics (laptop/platforms/macos.py).
 - Stores Chip skins (chip-skin/1 JSON made with a chatbot) under /skins: the chatbot prompt, the check, draft,
   install, list, delete. laptop/skin.js does the checking; photos never reach the laptop, only JSON.
 - Keeps the ssh tunnel to the phone up over the home Wi-Fi, and finds the phone again by itself if its

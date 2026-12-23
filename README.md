@@ -116,7 +116,7 @@
 | Music visualizer | ✅ | ❌ | ❌ |
 | Headphones on Chip while music plays | ✅ | ✅ | ❌ |
 | Chip types along with you | ✅ | ✅ (counts key presses only) | ❌ |
-| Eyes follow the mouse pointer | ✅ (GNOME extension) | ❌ | ❌ |
+| Eyes follow the mouse pointer | ✅ (GNOME extension) | ❌ | 🧪 |
 | "Only connect on my home Wi-Fi" | ✅ | ✅ | ⚠️ macOS may hide the Wi-Fi name |
 | Custom skins | ✅ | ✅ (needs Node.js) | ✅ (needs Node.js) |
 

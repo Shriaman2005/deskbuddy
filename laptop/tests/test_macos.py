@@ -2,12 +2,13 @@
 """macOS backend checks that need no permissions (CI's macos job): the frameworks load through ctypes, keyboard
 events carry exactly the text's UTF-16 units (set, then read back with CGEventKeyboardGetUnicodeString) in runs of
 at most 20 without splitting a surrogate pair or carrying a modifier, idle_ms is a number, locked a bool, the
-caps and stats are there, and without Accessibility type_text refuses with the message the phone shows.
+caps and stats are there, the pointer is on a screen and its watcher reports moves, and without Accessibility type_text refuses with the message the phone shows.
 Nothing is posted: real typing needs Accessibility, which only a person can give (the friend test).
 Run: python3 -I laptop/tests/test_macos.py   (exit 0 = passed, 1 = a check failed, 77 = not macOS)"""
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # laptop/
@@ -32,6 +33,23 @@ def read_back(text):
                 for d, u in events]
     finally:
         macos.release_events(events)
+
+
+def watched_moves():
+    """What GazeWatch reports while the pointer goes through these places (a stand-in: the real one is left alone)."""
+    places = [(10, 10), (10, 10), (11, 11), None, (40, 10), (40, 12), (-300, 500)]  # < 3 px and "unknown" aren't moves
+    seen, real = [], macos.gaze_pointer
+    macos.gaze_pointer = lambda: places.pop(0) if len(places) > 1 else places[0]
+    try:
+        watch = macos.GazeWatch(lambda x, y: seen.append((x, y)))
+        end = time.monotonic() + 5
+        while (len(places) > 1 or len(seen) < 2) and time.monotonic() < end:
+            time.sleep(0.02)
+        was_alive = watch.alive()
+        watch.stop()
+        return seen, was_alive, watch.alive()
+    finally:
+        macos.gaze_pointer = real
 
 
 def main():
@@ -64,10 +82,21 @@ def main():
     check("idle_ms is a number", isinstance(idle, int) and idle >= 0, idle)
     is_locked = macos.locked()
     check("locked is a bool", isinstance(is_locked, bool), is_locked)
+
+    monitors, pointer = macos.gaze_monitors(), macos.gaze_pointer()
+    check("one primary screen, at the origin", [(m["x"], m["y"]) for m in monitors if m["primary"]] == [(0, 0)], monitors)
+    check("screens are whole numbers, with a size", all(type(m[k]) is int for m in monitors for k in "xywh")
+          and all(m["w"] > 0 and m["h"] > 0 for m in monitors), monitors)
+    check("the pointer is on a screen", pointer and any(m["x"] <= pointer[0] <= m["x"] + m["w"]
+          and m["y"] <= pointer[1] <= m["y"] + m["h"] for m in monitors), [pointer, monitors])
+    seen, was_alive, still_alive = watched_moves()
+    check("GazeWatch reports moves of 3 px or more", seen == [(40, 10), (-300, 500)], seen)
+    check("GazeWatch runs until stop()", was_alive and not still_alive, [was_alive, still_alive])
+
     trusted = macos.trusted()
     check("trusted() answers without a prompt", isinstance(trusted, bool), trusted)
     caps = macos.caps()
-    check("caps stats, idle, locked, typing", all(caps[k] for k in ("stats", "idle", "locked", "typing")), caps)
+    check("caps stats, idle, locked, typing, gaze", all(caps[k] for k in ("stats", "idle", "locked", "typing", "gaze")), caps)
     s = macos.Sampler()
     s.sample()
     st = s.sample()
