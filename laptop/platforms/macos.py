@@ -1,9 +1,11 @@
-"""macOS backend: PC stats (psutil), the network for the phone link, idle time and the lock state (CoreGraphics), and
-typing into the focused window (CGEvent keyboard events with a Unicode string). ctypes + psutil only, no PyObjC.
+"""macOS backend: PC stats (psutil), the network for the phone link, idle time and the lock state (CoreGraphics), the
+mouse pointer for Chip's eyes (CGEvent, needs no permission), and typing into the focused window (CGEvent keyboard
+events with a Unicode string). ctypes + psutil only, no PyObjC.
 Imports cleanly on every OS; the frameworks are loaded on first use, and only on macOS.
 Typing needs Accessibility for the Python that runs the bridge (System Settings → Privacy & Security → Accessibility):
 macOS gives it to that Python, so any background program run by the same Python could post keys too."""
 import ctypes
+import math
 import os
 import re
 import sys
@@ -69,6 +71,19 @@ VK_ANSI_A = 0          # any key code: the Unicode string is what apps read
 CHUNK = 20             # UTF-16 units per event: CGEventKeyboardSetUnicodeString keeps no more than 20
 CHUNK_PAUSE = 0.008    # s between events, so a slow app keeps up
 
+MAX_DISPLAYS = 16
+POINTER_POLL = 0.1     # s between looks at the pointer, and the smallest move reported (px): as the GNOME extension does
+POINTER_MIN_MOVE = 3
+
+
+class CGPoint(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
+class CGRect(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double), ("w", ctypes.c_double), ("h", ctypes.c_double)]
+
+
 _libs_lock = threading.Lock()
 _libs_cache = []
 
@@ -97,6 +112,11 @@ def _load():
             (cg.CGEventSetFlags, [c_void_p, c_uint64], None),
             (cg.CGEventGetFlags, [c_void_p], c_uint64),
             (cg.CGEventPost, [c_uint32, c_void_p], None),
+            (cg.CGEventCreate, [c_void_p], c_void_p),
+            (cg.CGEventGetLocation, [c_void_p], CGPoint),
+            (cg.CGGetActiveDisplayList, [c_uint32, POINTER(c_uint32), POINTER(c_uint32)], ctypes.c_int32),
+            (cg.CGDisplayBounds, [c_uint32], CGRect),
+            (cg.CGMainDisplayID, [], c_uint32),
             (cf.CFStringCreateWithCString, [c_void_p, c_char_p, c_uint32], c_void_p),
             (cf.CFDictionaryGetValue, [c_void_p, c_void_p], c_void_p),
             (cf.CFDictionaryCreate, [c_void_p, POINTER(c_void_p), POINTER(c_void_p), c_long, c_void_p, c_void_p], c_void_p),
@@ -110,7 +130,7 @@ def _load():
         for fn, args, res in sig:
             fn.argtypes, fn.restype = args, res
         return cg, cf, ax
-    except Exception:  # noqa: BLE001  (a framework or symbol missing: no idle, lock or typing, but the bridge runs)
+    except Exception:  # noqa: BLE001  (a framework or symbol missing: no idle, lock, pointer or typing, but the bridge runs)
         return None
 
 
@@ -154,6 +174,69 @@ def locked():
     finally:
         cf.CFRelease(session)
 
+
+# ---------------------------------------------------------------- gaze (the mouse pointer, for Chip's eyes)
+
+def gaze_pointer():
+    """(x, y) of the mouse pointer in points, from the top left of the main display, or None."""
+    libs = _libs()
+    if not libs:
+        return None
+    cg, cf, _ = libs
+    event = cg.CGEventCreate(None)  # an empty event carries where the pointer is now
+    if not event:
+        return None
+    try:
+        p = cg.CGEventGetLocation(event)
+        return round(p.x), round(p.y)
+    finally:
+        cf.CFRelease(event)
+
+
+def gaze_monitors():
+    """[{x, y, w, h, primary}] in the same coordinates as gaze_pointer(), or []."""
+    libs = _libs()
+    if not libs:
+        return []
+    cg = libs[0]
+    ids, n = (ctypes.c_uint32 * MAX_DISPLAYS)(), ctypes.c_uint32(0)
+    if cg.CGGetActiveDisplayList(MAX_DISPLAYS, ids, ctypes.byref(n)) != 0:
+        return []
+    main, monitors = cg.CGMainDisplayID(), []
+    for display in ids[:n.value]:
+        r = cg.CGDisplayBounds(display)
+        if r.w > 0 and r.h > 0:
+            monitors.append({"x": round(r.x), "y": round(r.y), "w": round(r.w), "h": round(r.h), "primary": display == main})
+    return monitors
+
+
+class GazeWatch:
+    """Looks at the pointer every POINTER_POLL on its own thread. The bridge only keeps one while the setting is on and
+    the Mac is unlocked. Polling, because a global mouse event tap would need a permission."""
+
+    def __init__(self, on_move):
+        self.on_move = on_move
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self.watch, daemon=True)
+        self.thread.start()
+
+    def watch(self):
+        last = gaze_pointer()
+        while not self.stopped.wait(POINTER_POLL):
+            now = gaze_pointer()
+            if now and (last is None or math.dist(now, last) >= POINTER_MIN_MOVE):
+                last = now
+                self.on_move(*now)
+
+    def alive(self):
+        return self.thread.is_alive()
+
+    def stop(self):
+        self.stopped.set()
+        self.thread.join()
+
+
+# ---------------------------------------------------------------- typing
 
 _asked = threading.Event()  # macOS's "allow Accessibility" prompt: once per bridge run, not on every dictation
 
@@ -267,7 +350,8 @@ def caps():
         ps = psstats.psutil_or_none()
         is_locked = locked()
         out.update(stats=ps is not None, battery=bool(ps) and psstats.attempt(ps.sensors_battery) is not None,
-                   idle=idle_ms() is not None, locked=is_locked is not None, typing=is_locked is not None)
+                   idle=idle_ms() is not None, locked=is_locked is not None, typing=is_locked is not None,
+                   gaze=gaze_pointer() is not None and bool(gaze_monitors()))
     return out
 
 
