@@ -38,7 +38,7 @@
     clockNow: true, clockHours: true, clockAir: true, ringCpu: true, ringRam: true, ringGpu: true, ringBattery: true, mediaCard: true,
     sounds: C.sounds, talk: C.talk, idle: true, greetings: true, updateBubble: true, hourly: true, trackToasts: true, laptopAlerts: true, phoneAlerts: true,
     shake: true, stretch: true, stretchMin: C.stretchEveryMin, dictation: true, fastDictation: C.fastDictation ?? false,
-    dictEngine: "phone", dictLang: "hinglish", burnGuard: false, gazeFollow: false,
+    dictEngine: "laptop", dictLang: "hinglish", burnGuard: false, gazeFollow: false,
     torch: true, torchAsk: true, torchDone: true, torchApps: true, notifyAllApps: false, alertTorch: true, alertSound: true,
     torchAway: false, torchRepeat: true, torchNight: false, behaviourTorch: true, torchSeconds: 3, soundSeconds: 2,
     soundVolume: 80, soundStyle: "chime", remindEvery: 20, remindMinutes: 3,
@@ -147,8 +147,14 @@
   const NEEDS = { ringGpu: "gpu", mediaCard: "media", tabViz: "visualizer", typingScene: "typingRate", gazeFollow: "gaze" };
   const capOk = (k) => !NEEDS[k] || !state.laptop || !state.laptop.caps || state.laptop.caps[NEEDS[k]] !== false;
   const want = (k) => !!prefs[k] && capOk(k);
-  // You've been typing on the laptop for a while (bridge.py counts key presses, not which keys): Chip types along.
-  const typingNow = () => want("typingScene") && state.laptopOnline && !!state.laptop && state.laptop.typing_for >= prefs.typingAfter;
+  // Chip types along for two independent sources: your keyboard (bridge.py counts key presses, not which keys,
+  // gated by the typingScene switch) and Claude Code at work (state.laptop.agent, which the bridge sends only when
+  // the Type along with Claude Code switch is on). Either one on its own, both, or neither.
+  const typingNow = () => {
+    if (!state.laptopOnline || !state.laptop) return false;
+    if (state.laptop.agent) return true;  // Claude Code activity; shown even on a box with no keyboard to count
+    return want("typingScene") && state.laptop.typing_for >= prefs.typingAfter;  // your keyboard
+  };
   function baseMood() {
     if (dict.phase === "listening") return "listen";
     if (dict.phase === "thinking") return "think";
@@ -500,7 +506,7 @@
       return bubbleNow("Cancelled", 1500);
     }
     dict.phase = "thinking"; sfx.heard(); refreshMood(); look(-0.6, -0.8);
-    const where = ENGINES.includes(prefs.dictEngine) ? prefs.dictEngine : "phone";
+    const where = ENGINES.includes(prefs.dictEngine) ? prefs.dictEngine : DEFAULT_PREFS.dictEngine;
     const think = setInterval(() => bubbleNow(`💭 ${".".repeat(1 + (dict.dots++ % 3))} ${where === "phone" ? "" : ENGINE_ICON[where]}`), 400);
     const r = await fetch(`/api/dictate/stop?on=${where}&lang=${encodeURIComponent(prefs.dictLang)}${prefs.fastDictation ? "&fast=1" : ""}`, { method: "POST" }).then((x) => x.json()).catch(() => null);
     clearInterval(think); dict.phase = "idle"; look(0, 0); refreshMood();
@@ -1246,7 +1252,8 @@
     set("sounds", prefs.sounds, prefs.sounds ? "🔊 Sounds on" : "🔈 Sounds off");
     set("talk", prefs.talk, prefs.talk ? "🗣️ Talking on" : "🤐 Talking off");
     set("fastDictation", prefs.fastDictation, prefs.fastDictation ? "⚡ Fast dictation" : "🎙 Best dictation");
-    set("dictEngine", prefs.dictEngine !== "phone", `${ENGINE_ICON[prefs.dictEngine] || "📱"} Dictation: ${ENGINE_NAME[prefs.dictEngine] || "Phone"}`);
+    const engine = ENGINES.includes(prefs.dictEngine) ? prefs.dictEngine : DEFAULT_PREFS.dictEngine;
+    set("dictEngine", engine !== DEFAULT_PREFS.dictEngine, `${ENGINE_ICON[engine]} Dictation: ${ENGINE_NAME[engine]}`);
     set("flashlight", !!state.flashlight, state.flashlight ? "🔦 Torch on" : "🔦 Torch off");
   }
   function openDrawer() { renderToggles(); $("#tiles").style.display = phone.canLaunch ? "" : "none"; $("#drawer").classList.add("open"); }

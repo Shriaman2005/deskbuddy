@@ -845,6 +845,9 @@ ul.perms { margin: 0; padding-left: 20px; color: var(--soft); font-size: 13.5px;
       { title: "Agents on this laptop", rows: [{ raw: `<div class="applist flush" id="agents"><div class="none">Loading…</div></div>` +
         `<div class="acts"><button class="chip" id="agents-rescan">Look again</button></div>` +
         `<p class="hint">Just installed an agent? Press <b>Look again</b>, then <b>Install</b>. Restart the agent to load its hooks. In Codex, review and trust both Chip hooks in <b>Settings → Hooks</b> or <code>/hooks</code> in the CLI.</p>` }] },
+      { title: "While they work", rows: [
+        sw("claudeTypeAlong", "Type along with Claude Code", "While Claude Code runs tools, Chip types too, so a laptop with no keyboard still shows work happening. Off keeps the keyboard-only count."),
+      ] },
     ] },
     { id: "apps", nav: "Alerts", title: "Apps",
       desc: "Pick how each app gets your attention. Default follows the Attention page; choosing torch or sound for an app turns it on even when “All other apps” is off.", groups: [
@@ -854,7 +857,7 @@ ul.perms { margin: 0; padding-left: 20px; color: var(--soft); font-size: 13.5px;
       desc: "Hold Chip with two fingers and speak: your words are typed on the laptop, in any language. Enter is never pressed, and nothing is typed while the laptop is locked.", groups: [
       { rows: [big("dictation", "Hold with two fingers to dictate", "The mic is on only while you hold")] },
       { title: "Speech model", needs: "dictation", blocked: turnOn("dictation"), rows: [
-        choice("dictEngine", "Runs on", "No fallback: if the chosen engine fails, nothing is typed", [["phone", "Phone"], ["laptop", "Laptop"], ["cloud", "Cloud API"]]),
+        choice("dictEngine", "Runs on", "Laptop is the default and needs a local speech model. Chip uses only the selected engine.", [["laptop", "Laptop"], ["phone", "Phone"], ["cloud", "Cloud API"]]),
         raw(`<div class="blk">${STT_ENGINES}${STT_PHONE}</div>`),
         sw("fastDictation", "Fast mode", "A smaller model: phone about 3 s, laptop under 1 s, but weaker with Hinglish"),
       ] },

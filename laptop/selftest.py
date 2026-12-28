@@ -105,7 +105,7 @@ def main():
     os.makedirs(cfg)
     os.makedirs(data)
     with open(os.path.join(cfg, "settings.json"), "w") as f:
-        json.dump({"rev": 1, "values": {"linkPaused": True}}, f)  # never scan the Wi-Fi or open a tunnel from a test
+        json.dump({"rev": 1, "values": {"linkPaused": True, "claudeTypeAlong": True}}, f)  # never scan the Wi-Fi or open a tunnel from a test; Type-along on so an agent at work counts as typing
     fake = os.environ.get("CHIP_FAKE_CAPS") or "gpu=0"
     env = dict(os.environ, CHIP_UPDATE_URL="off", CHIP_PORT=str(port), CHIP_PAIR_PORT=str(pair_port), CHIP_CONFIG_DIR=cfg,
                CHIP_DATA_DIR=data, CHIP_FAKE_CAPS=fake)
@@ -168,6 +168,54 @@ def main():
                   not missing(link.get("laptop"), {"iface", "ip", "ssid", "security", "subnet"}))
         status, phone = get(port, "/phone")
         check("/phone is {} before the phone reports", status == 200 and phone == {}, phone)
+
+        # an AI agent at work counts as typing (POST /agent from attention.py); the agent stopping ends it at once
+        def agent(working, session=None):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                body = {"working": working} if session is None else {"working": working, "session": session}
+                conn.request("POST", "/agent", body=json.dumps(body).encode(),
+                             headers={"Host": f"127.0.0.1:{port}"})
+                r = conn.getresponse()
+                r.read()
+                return r.status
+            except OSError:
+                return 0
+            finally:
+                conn.close()
+        check("/agent answers 200", agent(True) == 200)
+        status, busy = get(port, "/stats")
+        check("an agent at work counts as typing", isinstance(busy, dict) and busy.get("agent") is True
+              and busy.get("wpm", 0) > 0, busy if not isinstance(busy, dict) else {k: busy.get(k) for k in ("agent", "wpm")})
+        agent(False)
+        status, idle = get(port, "/stats")
+        check("the agent stopping ends it", isinstance(idle, dict) and not idle.get("agent"))
+        # sessions are tracked apart: Chip types until the last working one finishes or asks for you
+        agent(True, "a"), agent(True, "b"), agent(True, "c")
+        agent(False, "b"), agent(False, "c")
+        status, one = get(port, "/stats")
+        check("two of three sessions finished: still typing", isinstance(one, dict) and one.get("agent") is True, one)
+        agent(False, "a")
+        status, none_left = get(port, "/stats")
+        check("the last session finishing ends it", isinstance(none_left, dict) and not none_left.get("agent"), none_left)
+        # the "Type along with Claude Code" toggle gates it: off, an agent at work is not typing
+        def set_type_along(on):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.request("POST", "/settings", body=json.dumps({"claudeTypeAlong": on}).encode(),
+                             headers={"Host": f"127.0.0.1:{port}"})
+                r = conn.getresponse()
+                r.read()
+                return r.status
+            finally:
+                conn.close()
+        set_type_along(False)
+        agent(True)
+        status, gated = get(port, "/stats")
+        check("Type-along off: an agent at work is not typing", isinstance(gated, dict) and not gated.get("agent"),
+              gated if not isinstance(gated, dict) else {k: gated.get(k) for k in ("agent", "wpm")})
+        agent(False)
+        set_type_along(True)
         status, stt = get(port, "/stt/status")
         check("/stt/status has the documented keys", status == 200 and not missing(stt, STT_KEYS), missing(stt, STT_KEYS))
         if isinstance(stt, dict) and isinstance(stt.get("engines"), dict):

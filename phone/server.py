@@ -14,7 +14,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import alert
-from dictation import Dictation
+from dictation import DEFAULT_ENGINE, Dictation
 
 WWW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 PORT = int(os.environ.get("CHIP_PHONE_PORT", "8080"))  # overridden by phone/tests/test_server.py only
@@ -154,7 +154,7 @@ class Handler(SimpleHTTPRequestHandler):
         elif url.path in ("/api/dictate/start", "/api/dictate/stop", "/api/dictate/cancel"):
             action = url.path.rsplit("/", 1)[1]
             try:
-                kwargs = {"fast": q.get("fast") == "1", "engine": q.get("on", "phone"), "lang": q.get("lang", "hinglish")} if action == "stop" else {}
+                kwargs = {"fast": q.get("fast") == "1", "engine": q.get("on", DEFAULT_ENGINE), "lang": q.get("lang", "hinglish")} if action == "stop" else {}
                 return self.send_json(getattr(dictation, action)(**kwargs))
             except (OSError, subprocess.SubprocessError) as e:
                 dictation.cancel()

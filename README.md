@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Views%20tracked-757-blue" alt="Cumulative repository views since tracking began"></a>
-  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Clones%20tracked-396-blue" alt="Cumulative repository clones since tracking began"></a>
+  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Views%20tracked-2320-blue" alt="Cumulative repository views since tracking began"></a>
+  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Clones%20tracked-1144-blue" alt="Cumulative repository clones since tracking began"></a>
 </p>
 
 <p align="center">
@@ -116,7 +116,7 @@
 | Music visualizer | ✅ | ❌ | ❌ |
 | Headphones on Chip while music plays | ✅ | ✅ | ❌ |
 | Chip types along with you | ✅ | ✅ (counts key presses only) | ❌ |
-| Eyes follow the mouse pointer | ✅ (GNOME extension) | ❌ | ❌ |
+| Eyes follow the mouse pointer | ✅ (GNOME extension) | ❌ | 🧪 |
 | "Only connect on my home Wi-Fi" | ✅ | ✅ | ⚠️ macOS may hide the Wi-Fi name |
 | Custom skins | ✅ | ✅ (needs Node.js) | ✅ (needs Node.js) |
 
@@ -264,8 +264,12 @@ Choose how you want to open Chip day to day:
 - Long-press anywhere with one finger to reach kiFOSSk's own settings ("Switch to different launcher" gives you the
   normal home screen back).
 
-**Optional: offline dictation on the phone.** In Termux run `bash ~/deskbuddy/stt-setup.sh`. It builds whisper.cpp
-on the phone (about 10 minutes) and downloads a small model. Without it, use the laptop or cloud engine.
+**Voice dictation runs offline on the laptop by default.** Follow the whisper.cpp setup for [Windows](#windows-1011),
+[Linux](#linux-gnome), or [macOS](#macos-experimental) above. With the laptop unlocked, focus a text field, hold
+Chip's face with two fingers, speak, and let go. The phone records the audio and the laptop turns it into text.
+
+To run transcription on the phone instead, run `bash ~/deskbuddy/stt-setup.sh` in Termux (about 10 minutes),
+then select **Phone** under **Dictation → Runs on** in the dashboard.
 
 From now on everything is automatic: when the laptop or phone restarts, the link comes back by itself within a minute,
 and when you update the Chip folder on the laptop, the phone gets the new files the next time it connects.
@@ -440,9 +444,15 @@ or the whole check with **Check for updates**).
 CI (`.github/workflows/ci.yml`) runs the checks on Linux, Windows and macOS on every push, including a fake phone
 for the tunnel and real typing into Notepad on Windows.
 
+## Support Chip
+
+Chip is free and open source. If you’ve enjoyed giving your old phone a second life, you can support my work on Chip through [GitHub Sponsors](https://github.com/sponsors/Shriaman2005). Sponsorships help me spend more time testing on different devices, fixing bugs, and building new features.
+
 ## Credits and license
 
 Chip's art and animation were designed in Claude Design. Pixel font: VT323. Weather and air quality:
 [Open-Meteo](https://open-meteo.com/). Speech: [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+
+<a href="https://origintech.live/products/deskbuddy" target="_blank"><img src="https://origintech.live/badge.svg" alt="DeskBuddy — featured on Origin Tech" width="200" height="44"></a>
 
 [MIT License](LICENSE) © 2026 Aman Shrivastava
