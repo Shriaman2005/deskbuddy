@@ -391,6 +391,8 @@ class GazeWatch:
                 self.on_move(x, y)
 
     def alive(self):
+        if x11.active():  # an X11 login since this started: the bridge starts x11.py's watch instead
+            self.stop()
         return self.proc.poll() is None
 
     def stop(self):

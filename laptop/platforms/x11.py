@@ -21,18 +21,20 @@ _env_checked = float("-inf")
 
 
 def adopt_session_env():
-    """The bridge starts at boot, before the login session exists: take its display from the systemd user manager
-    once the session has exported it there (looked up at most every 30 s while DISPLAY is missing)."""
+    """The bridge starts at boot, before the login session exists, and outlives it: take the display from the systemd
+    user manager, where each login exports its own (looked up at most every 30 s)."""
     global _env_checked
-    if os.environ.get("DISPLAY") or time.monotonic() - _env_checked < 30:
+    if time.monotonic() - _env_checked < 30:
         return
     _env_checked = time.monotonic()
     session = dict(line.partition("=")[::2] for line in run("systemctl", "--user", "show-environment").splitlines())
-    if x11_session(session):  # GNOME and Wayland sessions keep the bridge's environment as it was
-        # shortcut: adopted once; a later login on another display (:1) needs a bridge restart, rare on a laptop
+    # A GNOME or Wayland login only replaces an X11 session the bridge had; otherwise its environment stays as it was
+    if x11_session(session) or (session.get("XDG_SESSION_TYPE") and x11_session(os.environ)):
         for key in SESSION_KEYS:
-            if key in session:
-                os.environ.setdefault(key, session[key])  # os.environ also sets the C environment XOpenDisplay reads
+            if key not in session:
+                os.environ.pop(key, None)
+            elif os.environ.get(key) != session[key]:
+                os.environ[key] = session[key]  # also sets the C environment XOpenDisplay reads
 
 
 def x11_session(env):
@@ -115,30 +117,38 @@ def idle_ms():
 
 
 def locked():
-    """The first screensaver on the session bus that answers; None if none does (then nothing is typed)."""
+    """The first screensaver on the session bus that answers; None if none does (then nothing is typed). Only one that
+    is running counts: D-Bus would start a missing one, which says "not locked" even if another locker has the screen."""
     for name in SCREENSAVERS:
-        out = run("gdbus", "call", "--session", "--dest", name, "--object-path", "/" + name.replace(".", "/"),
-                  "--method", name + ".GetActive")
-        if out in ("(true,)", "(false,)"):
-            return out == "(true,)"
+        out = run("busctl", "--user", "--auto-start=no", "call", name, "/" + name.replace(".", "/"), name, "GetActive")
+        if out in ("b true", "b false"):
+            return out == "b true"
     return None
 
 
+TYPE_CHUNK = 8  # characters typed (about 4 ms each) between two looks at the lock
+
+
 def type_text(text):
-    """Types text into the focused window with xdotool and returns what was typed. Never sends Enter (clean() makes
-    it one line), and xdotool types Unicode by remapping a spare key, so no clipboard is involved."""
+    """Types text into the focused window with xdotool and returns what was typed. Never sends Enter (typable() makes
+    it one line), and xdotool types Unicode by remapping a spare key, so no clipboard is involved. Stops if the screen
+    locks or the lock can't be read: in chunks, because killing xdotool halfway could leave a key held down."""
     if not shutil.which("xdotool"):
         raise TypingError("unsupported", "Typing on this desktop needs xdotool: sudo apt install xdotool")
     text = typable(text)  # one line, no control characters (U+0008 would act as Backspace)
     if not text:
         return ""
     text += " "  # so back-to-back dictations don't run together (as typer.py does)
-    try:
-        ok = complete(["xdotool", "type", "--clearmodifiers", "--delay", "8", "--", text], timeout=60).returncode == 0
-    except (OSError, TimeoutExpired):
-        ok = False
-    if not ok:
-        raise TypingError("typing_failed", "xdotool couldn't type it")
+    for i in range(0, len(text), TYPE_CHUNK):
+        if locked() is not False:
+            raise TypingError("locked", "The laptop locked, or Chip can't tell if it did, so typing stopped")
+        try:  # through stdin: every user can read a process's arguments
+            ok = complete(["xdotool", "type", "--clearmodifiers", "--delay", "8", "--file", "-"], timeout=10,
+                          input=text[i:i + TYPE_CHUNK]).returncode == 0
+        except (OSError, TimeoutExpired):
+            ok = False
+        if not ok:
+            raise TypingError("typing_failed", "xdotool couldn't type it")
     return text
 
 
@@ -169,8 +179,8 @@ def gaze_monitors():
 
 class GazeWatch:
     """Polls the pointer on one open display and calls on_move(x, y) when it moved (X11 only reports motion to a
-    window that asks for it, so there is no signal to wait for). Stops by itself if the display goes away; the
-    bridge starts a new one 5 s later."""
+    window that asks for it, so there is no signal to wait for). Stops by itself once the session is on another
+    display or desktop; the bridge starts a new one within 5 s."""
     EVERY = 0.2  # s; the bridge publishes at most 3 looks a second
 
     def __init__(self, on_move):
@@ -179,9 +189,9 @@ class GazeWatch:
         self.thread.start()
 
     def poll(self, on_move):
-        last = None
+        last, display = None, os.environ.get("DISPLAY")
         with Display() as d:
-            while d and not self.stopped.wait(self.EVERY):
+            while d and active() and os.environ.get("DISPLAY") == display and not self.stopped.wait(self.EVERY):
                 p = d.pointer()
                 if p is not None and p != last:
                     last = p
