@@ -452,8 +452,10 @@ Chip is free and open source. If you’ve enjoyed giving your old phone a second
 
 ## Credits and license
 
-Chip's art and animation were designed in Claude Design. Pixel font: VT323. Weather and air quality:
-[Open-Meteo](https://open-meteo.com/). Speech: [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+Chip's art and animation were designed in Claude Design. 
+Pixel font: VT323
+Weather and air quality: [Open-Meteo](https://open-meteo.com/)
+Speech: [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
 
 <a href="https://origintech.live/products/deskbuddy" target="_blank"><img src="https://origintech.live/badge.svg" alt="DeskBuddy — featured on Origin Tech" width="200" height="44"></a>
 
