@@ -6,12 +6,11 @@
 </p>
 
 <p align="center">
-  Turn an Android 7+ phone into a pixel-art desk buddy with touch reactions, cursor-following eyes, typing animations, voice dictation, sound and torch alerts for apps and AI agents, clock and weather, laptop stats, music controls and visualizers, animated headphones, Pomodoro, countdown and stopwatch timers, and custom colours, eye styles and skins.
-</p>
-
-<p align="center">
-  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Views%20tracked-2475-blue" alt="Cumulative repository views since tracking began"></a>
-  <a href="#traffic-counters"><img src="https://img.shields.io/badge/Clones%20tracked-1430-blue" alt="Cumulative repository clones since tracking began"></a>
+  <a href="https://github.com/Shriaman2005/deskbuddy/releases/latest"><img src="https://img.shields.io/github/v/release/Shriaman2005/deskbuddy" alt="Latest release"></a>
+  <a href="https://github.com/Shriaman2005/deskbuddy/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Shriaman2005/deskbuddy/ci.yml?branch=main&amp;label=CI" alt="CI on main"></a>
+  <a href="https://github.com/Shriaman2005/deskbuddy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+  <a href="https://github.com/Shriaman2005/deskbuddy/graphs/contributors"><img src="https://img.shields.io/github/contributors/Shriaman2005/deskbuddy" alt="Contributors"></a>
+  <a href=".github/traffic.json"><img src="https://img.shields.io/badge/Clones%20tracked-1430-blue" alt="Cumulative repository clones since tracking began"></a>
 </p>
 
 <p align="center">
@@ -95,7 +94,7 @@
 
 ✅ works · ⚠️ works with an extra step · 🧪 written, not proven yet · ❌ not yet (the dashboard greys it out and says so)
 
-| Feature | Linux (GNOME) | Windows 10/11 | macOS 14+ |
+| Feature | Linux (GNOME or XFCE on X11) | Windows 10/11 | macOS 14+ |
 |---|:---:|:---:|:---:|
 | Wi-Fi link, pairing wizard, auto-reconnect, auto-update of the phone | ✅ | ✅ | 🧪 |
 | Dashboard (all settings) | ✅ | ✅ | 🧪 |
@@ -104,11 +103,11 @@
 | Laptop battery | ✅ | ✅ (code only: the test PC had no battery) | 🧪 |
 | GPU ring | ✅ (AMD) | ❌ | ❌ |
 | Temperatures and fan | ✅ | ❌ | ❌ |
-| Dictation typed into the focused window | ✅ | ✅ | 🧪 (needs Accessibility) |
+| Dictation typed into the focused window | ✅ GNOME · ⚠️ XFCE needs `xdotool` and `xfce4-screensaver` | ✅ | 🧪 (needs Accessibility) |
 | Dictation engine: phone (offline) | ✅ | ✅ | ✅ |
 | Dictation engine: cloud | ✅ | ✅ | ✅ |
 | Dictation engine: laptop (offline whisper.cpp) | ✅ | ✅ `Install Chip.cmd --stt` downloads it | ✅ `install.py --stt` (Homebrew) |
-| Knows when you're idle or the screen is locked | ✅ | ✅ (Windows 10 lock screen proven) | 🧪 |
+| Knows when you're idle or the screen is locked | ✅ Idle · ⚠️ XFCE lock detection needs `xfce4-screensaver` | ✅ (Windows 10 lock screen proven) | 🧪 |
 | AI-agent alerts (Codex, Claude Code, Gemini CLI, opencode) | ✅ | ✅ (Claude Code hooks tested from cmd, PowerShell and Git Bash) | 🧪 |
 | Alerts for other apps' notifications | ✅ | ❌ | ❌ |
 | Music card: now playing, play/pause, next | ✅ | ✅ (read from Windows' media sessions) | ❌ |
@@ -116,13 +115,12 @@
 | Music visualizer | ✅ | ❌ | ❌ |
 | Headphones on Chip while music plays | ✅ | ✅ | ❌ |
 | Chip types along with you | ✅ | ✅ (counts key presses only) | ❌ |
-| Eyes follow the mouse pointer | ✅ (GNOME extension) | ❌ | 🧪 |
+| Eyes follow the mouse pointer | ✅ GNOME extension or native X11 tracking on XFCE | ❌ | 🧪 |
 | "Only connect on my home Wi-Fi" | ✅ | ✅ | ⚠️ macOS may hide the Wi-Fi name |
 | Custom skins | ✅ | ✅ (needs Node.js) | ✅ (needs Node.js) |
 
-Other Linux desktops on X11 (XFCE and similar): the Linux column holds, with dictation typed by `xdotool`
-(`sudo apt install xdotool`), eyes following the pointer without the GNOME extension, and idle and lock read from
-X11 and xfce4-screensaver (with another locker Chip won't type). `python3 -I laptop/tests/test_x11.py` checks it.
+Chip has been tested on XFCE with X11 on Debian 13. Other non-GNOME X11 desktops may also work.
+Chip skips typing if it can't verify that the screen is unlocked.
 
 ## Installation
 
@@ -138,10 +136,14 @@ cd deskbuddy
 
 Choose your laptop instructions below. After installation, continue to [phone setup](#2-set-up-the-phone).
 
-#### Linux (GNOME)
+#### Linux (GNOME or XFCE on X11)
 
-Use Linux with GNOME (Ubuntu 24.04+ recommended), Python 3.12+, and the OpenSSH client. Git is needed if you clone the repository.
+Use GNOME (Ubuntu 24.04+ recommended) or XFCE on X11 (tested on Debian 13).
+Both need Python 3.12+, systemd and the OpenSSH client. Git is needed if you clone the repository.
 For custom skins, install [Node.js](https://nodejs.org/) 18+.
+
+**XFCE on X11** uses `xdotool` for dictation and needs `xfce4-screensaver` running to check the screen lock.
+On Debian or Ubuntu, install both with `sudo apt install xdotool xfce4-screensaver`.
 
 Open a terminal in the Chip folder and run:
 
@@ -149,9 +151,10 @@ Open a terminal in the Chip folder and run:
 laptop/install.sh
 ```
 
-This installs the bridge as a systemd user service (`deskbuddy-bridge`) that starts at boot, even before you log in,
-and links the small GNOME Shell extension that lets Chip's eyes follow your mouse. **Log out and back in once** so
-GNOME loads the extension.
+This installs the bridge as a systemd user service (`deskbuddy-bridge`) that starts at boot, even before you log in.
+
+- **GNOME** — The installer links the GNOME Shell extension for cursor tracking. **Log out and back in once** to load it.
+- **XFCE on X11** — Chip follows the pointer directly through X11. Run `python3 -I laptop/tests/test_x11.py` from your desktop session to check the setup.
 
 Then open the dashboard: <http://127.0.0.1:8765>
 
@@ -265,7 +268,7 @@ Choose how you want to open Chip day to day:
   normal home screen back).
 
 **Voice dictation runs offline on the laptop by default.** Follow the whisper.cpp setup for [Windows](#windows-1011),
-[Linux](#linux-gnome), or [macOS](#macos-experimental) above. With the laptop unlocked, focus a text field, hold
+[Linux](#linux-gnome-or-xfce-on-x11), or [macOS](#macos-experimental) above. With the laptop unlocked, focus a text field, hold
 Chip's face with two fingers, speak, and let go. The phone records the audio and the laptop turns it into text.
 
 To run transcription on the phone instead, run `bash ~/deskbuddy/stt-setup.sh` in Termux (about 10 minutes),

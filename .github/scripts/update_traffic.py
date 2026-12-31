@@ -1,4 +1,4 @@
-"""Merge GitHub's daily traffic into the archive and refresh the README badges."""
+"""Merge GitHub's daily traffic into the archive and refresh the README clone badge."""
 
 import json
 import re
@@ -28,6 +28,9 @@ def update_traffic(views_file, clones_file):
             if type(count) is not int or count < 0:
                 raise ValueError(f"Invalid {metric} count for {day}")
             daily[day] = count
+
+        if metric == "views":  # Keep the history without publishing a README badge.
+            continue
 
         badge_url = f"https://img.shields.io/badge/{metric.capitalize()}%20tracked-"
         text, matches = re.subn(
