@@ -9,7 +9,7 @@
   <a href="https://github.com/Shriaman2005/deskbuddy/releases/latest"><img src="https://img.shields.io/github/v/release/Shriaman2005/deskbuddy" alt="Latest release"></a>
   <a href="https://github.com/Shriaman2005/deskbuddy/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Shriaman2005/deskbuddy/ci.yml?branch=main&amp;label=CI" alt="CI on main"></a>
   <a href="https://github.com/Shriaman2005/deskbuddy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
-  <a href=".github/traffic.json"><img src="https://img.shields.io/badge/Clones%20tracked-1430-blue" alt="Cumulative repository clones since tracking began"></a>
+  <a href=".github/traffic.json"><img src="https://img.shields.io/badge/Clones%20tracked-1468-blue" alt="Cumulative repository clones since tracking began"></a>
 </p>
 
 <p align="center">
