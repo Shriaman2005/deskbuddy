@@ -120,6 +120,10 @@
 | "Only connect on my home Wi-Fi" | ✅ | ✅ | ⚠️ macOS may hide the Wi-Fi name |
 | Custom skins | ✅ | ✅ (needs Node.js) | ✅ (needs Node.js) |
 
+Other Linux desktops on X11 (XFCE and similar): the Linux column holds, with dictation typed by `xdotool`
+(`sudo apt install xdotool`), eyes following the pointer without the GNOME extension, and idle and lock read from
+X11 and xfce4-screensaver (with another locker Chip won't type). `python3 -I laptop/tests/test_x11.py` checks it.
+
 ## Installation
 
 ### 1. Install on the laptop

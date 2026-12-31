@@ -16,6 +16,7 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 from textclean import clean, is_plain  # noqa: E402,F401  (typer.clean / typer.is_plain stay)
+from platforms.base import TypingError  # noqa: E402  (codes here: 'paste_unserved', 'clipboard')
 
 BUS_NAME = "org.gnome.Mutter.RemoteDesktop"
 GAZE_BUS = ("org.deskbuddy.Gaze", "/org/deskbuddy/Gaze", "org.deskbuddy.Gaze")  # chip-gaze extension
@@ -29,13 +30,6 @@ KEY_CTRL, KEY_SHIFT, KEY_V = 0xFFE3, 0xFFE1, 0x76
 OLD_CLIP_MAX = 8 << 20      # bytes of the old clipboard worth saving (all its types together)
 PASTE_WAIT = 1.5            # s for the focused app to ask for the pasted text
 PASTE_GRACE = 0.3           # s after its first request, for any more types it asks for
-
-
-class TypingError(Exception):
-    """code: 'paste_unserved' (the focused app never asked for the pasted text) or 'clipboard'."""
-    def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
 
 
 def focused_app():
